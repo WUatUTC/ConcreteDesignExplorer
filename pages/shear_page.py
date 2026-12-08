@@ -76,14 +76,14 @@ def _envelope_plot(env, capacity=None, face_offset_in=None, d_in=None, critical_
     return fig
 
 
-def _station_rows(env, offset_in, d, use_d, s: ShearSection):
+def _station_rows(env, offset_in, d, use_d, s: ShearSection, cover: float = 1.5, branch: str = "a"):
     checks=env.support_checks(offset_in,d,use_d)
     rows=[]
     for c in checks:
         vu=c['vu']
         may_omit,_=no_stirrups_allowed(s,vu)
-        req,vc=required_vs(s,vu)
-        opts=stirrup_options(s,vu)
+        req,vc=required_vs(s,vu,branch)
+        opts=stirrup_options(s,vu,cover=cover,minimum_branch=branch)
         rows.append({
             'Span':c['span'],'Side':c['side'],'x in span (ft)':round(c['x_ft'],2),
             '|Vu| (kip)':round(vu,2),'Vsr (kip)':round(req,2),
@@ -167,7 +167,7 @@ def shear_page(mat=None):
                 st.caption(f'Governing span {governing[0]+1}, x = {governing[1]:.2f} ft from its left support center. Do not use the d-section shortcut when its conditions are not satisfied.')
                 st.plotly_chart(_envelope_plot(env,face_offset_in=face_in,d_in=d,critical_d=use_d),use_container_width=True,key='sh_env')
                 with st.expander('Compare shear demands at support-adjacent stations'):
-                    st.dataframe(pd.DataFrame(_station_rows(env,face_in,d,use_d,s)),hide_index=True,use_container_width=True)
+                    st.dataframe(pd.DataFrame(_station_rows(env,face_in,d,use_d,s,branch=branch)),hide_index=True,use_container_width=True)
                     st.caption('¹ No stirrups required only by the two limited ordinary-beam strength/minimum tests; additional reinforcement/detailing requirements may still govern.')
             except ValueError as ex:
                 st.error(f'Beam geometry: {ex}. Enter a longer span or smaller support offset.')
