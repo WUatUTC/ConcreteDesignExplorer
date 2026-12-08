@@ -13,9 +13,9 @@ from concrete.shear import (
     spacing_limits, transverse_leg_separation, stirrup_options,
 )
 from concrete.beam_shear import beam_envelope
-from concrete.shear_layout import illustrative_span_layout
+from concrete.shear_zones import design_zoned_span
 from concrete.shear_visuals import (
-    loaded_beam_figure, reinforcement_elevation_figure, shear_envelope_figure, influence_line_figure, critical_live_loading_figure,
+    loaded_beam_figure, zoned_reinforcement_elevation_figure, shear_envelope_figure, influence_line_figure, critical_live_loading_figure,
 )
 
 
@@ -277,32 +277,78 @@ def _design(s,branch,vu,env,face,use_d,span_demands):
             st.info('An applied load model is required to explore the selected reinforcement along an actual beam; enter beam loads in Section 2 to see the elevation and capacity envelope.')
             return
     with st.container(border=True):
-        st.markdown('### 5 · Visualize the **selected shear reinforcement** along the beam')
-        st.write('For learning, the selected bar size and leg count are retained, and a practical maximum uniform spacing is computed **separately for each span** from that span’s governing studied shear. The sketch shows the resulting evenly distributed stirrup sets.')
+        st.markdown('### 5 · Explore one, two, or three spacing zones')
+        st.write('In a typical beam, shear demand is greatest near supports and decreases toward midspan. '
+                 'Select how many **spacing zones to explore from each support toward the span midpoint**. '
+                 'The two halves of a continuous span are considered independently because the left and right support demands can differ.')
+        n_zones = st.radio('Spacing zones per half-span', [1, 2, 3],
+                           horizontal=True, index=1, key='sh_design_nzones',
+                           format_func=lambda value: f'{value} zone' if value==1 else f'{value} zones')
+        st.caption('The app selects each zone boundary on a 12-interval grid using the moving-load shear envelope. '
+                   'It rounds allowable stirrup spacing DOWN to the nearest 0.5 in and checks capacity and ACI spacing limits for each zone. '
+                   'Actual illustrated stirrups are placed no farther apart than the selected limit; transitions share a stirrup.')
         layouts=[]
-        for i,L in enumerate(env.spans):
-            local=stirrup_options(s,span_demands[i],cover=cover,minimum_branch=branch)
-            matches=[o for o in local if o.bar==choice.bar and o.legs==choice.legs]
-            if not matches:
-                st.warning(f'Span {i+1}: the selected {choice.legs}-leg {choice.bar} cannot meet the checked shear demand under the permitted spacing range. No complete elevation is displayed.')
-                return
-            option=matches[0]
-            try:
-                layouts.append(illustrative_span_layout(i+1,L,face,option,span_demands[i]))
-            except ValueError as err:
-                st.error(f'Cannot illustrate Span {i+1}: {err}')
-                return
-        table=[{'Span':z.span_number,'Studied max |Vu| (kip)':round(z.demand_kip,2),
-                'Selected reinforcement':z.label,'Illustrated pitch (in)':round(z.actual_pitch_in,2),
-                'Illustrated stirrup sets':z.count,'φVn (kip)':round(z.capacity_kip,2)} for z in layouts]
-        st.dataframe(pd.DataFrame(table),hide_index=True,use_container_width=True)
-        st.plotly_chart(reinforcement_elevation_figure(layouts),use_container_width=True)
-        st.caption('Illustrative uniform-per-span reinforcement elevation; the bars are placed at an actual pitch no greater than the indicated maximum. The face-to-first-bar convention is for visualization, not a verified first-stirrup, hook, or support detail. Reinforcement may be optimized into multiple zones later.')
-        st.markdown('#### Shear-force envelope versus selected span capacities')
-        st.plotly_chart(shear_envelope_figure(env,capacities=[z.capacity_kip for z in layouts],
-                        face_offset_in=face,d_in=s.d,critical_d=use_d),use_container_width=True)
-        st.caption('Each dashed ±φVn line is the selected sectional capacity for that span. Stirrups are selected using the maximum |Vu| from the moving-live-load envelope in the studied checking region. This is an elastic learning model, not a construction-ready design analysis.')
-        st.warning('This is **not a construction reinforcement schedule**. Anchorages and hooks, beam supports and columns, reinforcement cutoffs, changes of effective depth and top/bottom As, shear transfer near supports, torsion, and full ACI member detailing must be checked separately.')
+        baseline=[]
+        try:
+            for i,L in enumerate(env.spans):
+                layouts.append(design_zoned_span(env,i,s,choice.bar,choice.legs,cover,face,
+                           use_d,minimum_branch=branch,zones_per_half=n_zones))
+                if n_zones>1:
+                    baseline.append(design_zoned_span(env,i,s,choice.bar,choice.legs,cover,face,
+                               use_d,minimum_branch=branch,zones_per_half=1))
+        except ValueError as err:
+            st.error(f'Cannot construct the chosen zone arrangement: {err}')
+            st.info('Try fewer zones, a larger bar size or more legs, or revise the trial section. '
+                    'No stirrup elevation is issued when the selected checks cannot be satisfied.')
+            return
+        all_zones=[zone for item in layouts for zone in item.zones]
+        total_sets=sum(z.count for z in layouts)
+        distinct=sorted({z.spacing_in for z in all_zones})
+        m1,m2,m3=st.columns(3)
+        m1.metric('Illustrated stirrup sets',f'{total_sets}')
+        m2.metric('Distinct nominal spacings',f'{len(distinct)}',
+                  help='Different sides/spans can independently select spacings; only the requested number of zones per half-span is constrained.')
+        m3.metric('Stirrup size and legs',f'{choice.legs}-leg {choice.bar}')
+        if n_zones>1:
+            reference=sum(z.count for z in baseline)
+            if total_sets<=reference:
+                st.caption(f'Illustrative one-zone-per-half comparison: {reference} stirrup sets; '
+                           f'{reference-total_sets} fewer sets in this {n_zones}-zone study.')
+            else:
+                st.caption(f'Illustrative one-zone-per-half comparison: {reference} stirrup sets. '
+                           f'The {n_zones}-zone illustration has {total_sets}; transitions can add extra bars. '
+                           'More zones do not necessarily save reinforcement.')
+        if n_zones>len(distinct):
+            st.info('Some zones use the same spacing because the ACI spacing cap or strength requirement governs. '
+                    'Requesting three zones does not guarantee three different permissible spacings.')
+        rows=[]
+        for item in layouts:
+            for z in item.zones:
+                rows.append({'Span':z.span_number,
+                             'From support':z.side,
+                             'Zone from support':z.number,
+                             'Start x (ft)':round(z.start_ft,2),
+                             'End x (ft)':round(z.end_ft,2),
+                             'Stirrups':z.label,
+                             'Maximum |Vu| (kip)':round(z.demand_kip,2),
+                             'φVn (kip)':round(z.capacity_kip,2),
+                             'smax, longitudinal (in)':round(z.along_limit_in,2)})
+        st.dataframe(pd.DataFrame(rows),hide_index=True,use_container_width=True)
+        st.plotly_chart(zoned_reinforcement_elevation_figure(layouts),use_container_width=True)
+        st.caption('Colors identify the zones measured inward from their nearest support. The shown stirrup lines '
+                   'are illustrative physical positions, not a checked construction detail. '
+                   'Zone boundaries and nominal maximum spacings are also listed in the table.')
+        st.markdown('#### Shear envelope and stepped stirrup capacities')
+        st.plotly_chart(shear_envelope_figure(env,zoned_layouts=layouts,
+                       face_offset_in=face,d_in=s.d,critical_d=use_d),use_container_width=True)
+        st.caption('The dashed ±φVn plateaus show the selected sectional strength in each zone. '
+                   'All zones use the full moving-live-load envelope, not just the reference loading pattern. '
+                   'When the ACI §9.4.3.2 conditions are confirmed, demand between a support face and the d-section '
+                   'is represented by the demand at d; otherwise the actual envelope is checked to the face.')
+        st.warning('This is a **teaching exploration**, not a construction reinforcement schedule. '
+                   'A detailed member design must separately verify the first stirrup and zone transitions, '
+                   'bar development/cutoffs, anchorage and hooks, continuity of stirrups, stirrup leg locations, '
+                   'variation of longitudinal steel and d, torsion, support-transfer forces, and other ACI requirements.')
 
 
 def _learning_footer(mode):
@@ -313,7 +359,7 @@ def _learning_footer(mode):
             st.write('**Explain:** Why does increasing d change both the concrete strength contribution and the permissible stirrup spacing?')
         else:
             st.write('**Predict:** Which spans or supports should need the closest stirrup spacing, based on the shear envelope?')
-            st.write('**Explore:** Change one live load or span stiffness. How do the envelope, selected spacing, and illustrated bar count change?')
+            st.write('**Explore:** Change one live load or span stiffness. How do the envelope, one/two/three spacing zones, and illustrated bar count change?')
         with st.expander('Equations, ACI references and modeling limits'):
             st.latex(r'\phi(V_c+V_s)\geq |V_u|,\qquad V_s=\frac{A_vf_{yt}d}{s},\quad \phi=0.75')
             st.latex(r'\rho_w=\frac{A_s}{b_wd},\quad \lambda_s=\min\left(1,\sqrt{\frac{2}{1+d/(10\,\mathrm{in.})}}\right)')
@@ -331,7 +377,7 @@ def shear_page(mat=None,mode='analysis'):
     if mode=='analysis':
         st.write('**Analysis workflow:** Start with a known beam and existing stirrups. Examine applied loads, signed shear envelopes, Vc, Vs, φVn, and the checks on the provided reinforcement.')
     else:
-        st.write('**Design workflow:** Begin with beam geometry and loads. Explore the shear-force envelope, compare potential stirrup sizes and spacings, and visualize a selected illustrative stirrup arrangement along each span.')
+        st.write('**Design workflow:** Begin with beam geometry and loads. Explore the shear-force envelope, compare potential stirrup sizes and spacings, and compare one, two, or three stirrup spacing zones from each support toward midspan.')
     st.info('Educational exploration only—not structural design software or a construction-ready reinforcement schedule.')
     s,branch=_section_inputs(mat)
     vu,env,face,use_d,span_demands=_demand_inputs(s,branch)

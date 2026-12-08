@@ -4,6 +4,7 @@ import numpy as np
 import plotly.graph_objects as go
 
 from .shear_layout import SpanStirrupLayout
+from .shear_zones import ZonedSpanLayout
 
 INK = '#263c4d'
 DEAD = '#366c8c'
@@ -73,7 +74,7 @@ def loaded_beam_figure(spans_ft, dead, live, load_factor=None, title='Beam and a
 
 
 def shear_envelope_figure(env, capacities=None, face_offset_in=None, d_in=None,
-                          critical_d=False, comparison_env=None):
+                          critical_d=False, comparison_env=None, zoned_layouts=None):
     """Plot both signed envelope boundaries and optional selected per-span φVn.
 
     Envelope for simple spans accounts for moving live-load boundaries; continuous
@@ -81,6 +82,12 @@ def shear_envelope_figure(env, capacities=None, face_offset_in=None, d_in=None,
     """
     if comparison_env is not None and comparison_env.spans != env.spans:
         raise ValueError("Comparison envelope must use the same span geometry.")
+    if capacities is not None and zoned_layouts is not None:
+        raise ValueError("Select either uniform capacities or zoned capacities, not both.")
+    if zoned_layouts is not None and (len(zoned_layouts) != env.nspans or
+                                      any(abs(z.length_ft - L) > 1e-8
+                                          for z,L in zip(zoned_layouts,env.spans))):
+        raise ValueError("Zoned layouts must match the shear envelope spans.")
     fig=go.Figure()
     left=0.
     for i,L in enumerate(env.spans):
@@ -112,6 +119,18 @@ def shear_envelope_figure(env, capacities=None, face_offset_in=None, d_in=None,
                          showlegend=i==0 and sign==1,
                          name='Selected ±φVn',legendgroup='capacity',
                          hovertemplate='Selected φVn='+f'{cap:.2f} kip<extra></extra>'))
+        if zoned_layouts is not None:
+            for zone in zoned_layouts[i].zones:
+                for sign in (-1, 1):
+                    fig.add_trace(go.Scatter(
+                        x=[left+zone.start_ft,left+zone.end_ft],
+                        y=[sign*zone.capacity_kip]*2,mode='lines',
+                        line=dict(color=STEEL,width=2.6,dash='dash'),
+                        name='Zoned ±φVn',legendgroup='zoned_capacity',
+                        showlegend=(i==0 and zone is zoned_layouts[0].zones[0] and sign==1),
+                        hovertemplate=(f'Span {i+1}, {zone.side} zone {zone.number}'
+                            f'<br>{zone.label}<br>φVn={zone.capacity_kip:.2f} kip'
+                            '<extra></extra>')))
         if face_offset_in is not None and d_in is not None:
             offset=(face_offset_in+(d_in if critical_d else 0))/12
             if offset < L/2:
@@ -260,3 +279,67 @@ def critical_live_loading_figure(spans_ft, dead_klf, live_klf, influence,
     fig.update_layout(title=dict(text=f'Critical partial-span live loading for {sign} shear',
                                  font=dict(size=15,color=INK),x=.03))
     return _axis(fig,total,-1.22,2.15,305)
+
+
+ZONED_COLORS = ('#bd6b50', '#3c7fa8', '#348478')
+
+
+def zoned_reinforcement_elevation_figure(layouts: list[ZonedSpanLayout]):
+    """Illustrate selected physical stirrup locations and 1–3 zones per half-span.
+
+    Stirrups are drawn at their actual longitudinal positions, with one set
+    shared at each change of spacing; hooks and anchorage are NOT modeled.
+    """
+    if not layouts:
+        raise ValueError('At least one zoned span is required.')
+    lengths=[z.length_ft for z in layouts]
+    boundaries=np.cumsum([0.,*lengths]);total=float(boundaries[-1]);fig=go.Figure()
+    fig.add_shape(type='rect',x0=0,x1=total,y0=-.35,y1=.35,
+                  line=dict(color=INK,width=1.7),fillcolor='rgba(127,148,164,.12)')
+    fig.add_shape(type='line',x0=0,x1=total,y0=-.23,y1=-.23,
+                  line=dict(color='#73899a',width=2))
+    fig.add_shape(type='line',x0=0,x1=total,y0=.23,y1=.23,
+                  line=dict(color='#73899a',width=2))
+    _supports(fig,boundaries)
+    for i,span in enumerate(layouts):
+        offset=float(boundaries[i]);mid=offset+span.length_ft/2
+        for zone in span.zones:
+            color=ZONED_COLORS[zone.number-1]
+            x0=offset+zone.start_ft;x1=offset+zone.end_ft
+            fig.add_shape(type='rect',x0=x0,x1=x1,y0=-.34,y1=.34,
+                          line=dict(width=0),fillcolor=['rgba(189,107,80,.14)',
+                          'rgba(60,127,168,.13)','rgba(52,132,120,.13)'][zone.number-1])
+            fig.add_trace(go.Scatter(x=[(x0+x1)/2],y=[0],mode='markers',
+                      marker=dict(size=12,color=color,opacity=0.01),showlegend=False,
+                      hovertemplate=(f'Span {span.span_number}, {zone.side} support'
+                           f'<br>Zone {zone.number}: {zone.label}'
+                           f'<br>Local segment {zone.start_ft:.2f}–{zone.end_ft:.2f} ft'
+                           f'<br>Max studied |Vu| {zone.demand_kip:.2f} kip'
+                           f'<br>φVn {zone.capacity_kip:.2f} kip<extra></extra>')))
+            # Use labels only when enough display width to avoid collisions.
+            if (x1-x0)/total >= .075:
+                fig.add_annotation(x=(x0+x1)/2,y=.72,
+                       text=f'<b>Z{zone.number} · s ≤ {zone.spacing_in:g} in</b>',
+                       font=dict(size=10,color=color),showarrow=False)
+        # Bars are drawn once even at coincident transitions and at midspan.
+        xvalues=[];yvalues=[]
+        for x in span.positions_ft:
+            g=offset+x
+            xvalues.extend([g,g,None]);yvalues.extend([-.27,.27,None])
+        fig.add_trace(go.Scatter(x=xvalues,y=yvalues,mode='lines',
+                    line=dict(color=INK,width=1.6),name='Stirrups (schematic)',
+                    showlegend=(i==0),hoverinfo='skip'))
+        fig.add_annotation(x=mid,y=-1.07,
+                    text=f'Span {i+1} · {span.count} stirrup sets',
+                    showarrow=False,font=dict(size=11,color=INK))
+    for i,color in enumerate(ZONED_COLORS):
+        if any(z.number==i+1 for span in layouts for z in span.zones):
+            fig.add_trace(go.Scatter(x=[None],y=[None],mode='markers',
+              name=f'Zone {i+1} from support',marker=dict(color=color,size=10,symbol='square')))
+    fig.update_layout(height=340,margin=dict(l=15,r=15,t=42,b=42),
+        title=dict(text='Stirrup spacing zones (instructional elevation)',x=.02,
+                   font=dict(color=INK,size=15)),
+        legend=dict(orientation='h',y=-.18))
+    fig.update_xaxes(range=[-total*.03,total*1.03],title='Beam length from left end (ft)',showgrid=False)
+    fig.update_yaxes(range=[-1.34,1.12],visible=False)
+    return fig

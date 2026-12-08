@@ -256,7 +256,7 @@ def home() -> None:
         l, r = st.columns([2, 1], gap="large")
         with l:
             st.markdown("#### ↔️ Beam shear analysis & design")
-            st.write("Examine loaded-beam diagrams and shear-force envelopes, check existing stirrups, and visualize selected reinforcement for simply supported and continuous beams.")
+            st.write("Examine loaded-beam diagrams and shear-force envelopes, check existing stirrups, and explore one to three stirrup spacing zones for simply supported and continuous beams.")
         with r:
             st.page_link(PAGES["shear_analysis"], label="Shear analysis", icon=":material/analytics:")
             st.page_link(PAGES["shear_design"], label="Shear design", icon=":material/architecture:")
