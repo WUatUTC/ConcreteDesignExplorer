@@ -18,6 +18,7 @@ from concrete.design import candidates_for_section, preliminary_size
 from concrete.flexure import Section, analyze
 from concrete.visuals import interaction_charts, section_figure
 from concrete.layout import BarGroup, BarLayout, build_layout, bar_depths_from_compression
+from pages.shear_page import shear_page
 
 st.set_page_config(
     page_title="Concrete Design Explorer",
@@ -225,11 +226,11 @@ def section_from_layout(b: float,h: float,layout: BarLayout,kind: str="Rectangul
 def home() -> None:
     page_header(
         "Concrete Design Explorer",
-        "Interactive reinforced-concrete flexure · ACI 318-19 · US customary units",
+        "Interactive reinforced-concrete learning laboratory · ACI 318-19 · US customary units",
     )
     st.write(
-        "Explore how section geometry, material strengths, and reinforcement "
-        "affect beam behavior and flexural design. Adjust parameters, interpret "
+        "Explore how section geometry, material strengths, reinforcement, and loading "
+        "affect beam behavior and reinforced-concrete design. Adjust parameters, interpret "
         "the visualizations, and inspect the underlying engineering equations."
     )
 
@@ -250,6 +251,14 @@ def home() -> None:
             st.markdown("#### 📏 Preliminary sizing")
             st.write("Estimate practical section dimensions, then check candidate reinforcement.")
             st.page_link(PAGES["sizing"], label="Start sizing", icon=":material/arrow_forward:")
+
+    with st.container(border=True):
+        l, r = st.columns([2, 1], gap="large")
+        with l:
+            st.markdown("#### ↔️ Beam shear exploration")
+            st.write("Investigate shear envelopes for simple and continuous beams, concrete contributions, and conceptual stirrup alternatives under ACI 318-19.")
+        with r:
+            st.page_link(PAGES["shear"], label="Explore shear", icon=":material/arrow_forward:")
 
     with st.container(border=True):
         l, r = st.columns([2, 1], gap="large")
@@ -517,10 +526,12 @@ def scope_roadmap() -> None:
         st.markdown("### Checks not yet provided")
         st.write(
             "The current application does **not** establish load combinations or member demand, "
-            "or complete checks for shear, torsion, development/anchorage, crack-control spacing "
+            "or complete checks for torsion, development/anchorage, crack-control spacing "
             "under service loads, deflection, seismic detailing, fire, exposure-related cover, "
             "slabs, negative-moment flanged sections, or column interaction. "
-            "Mixed-size and two-layer detailing is limited to selected spacing, width and alignment checks."
+            "Mixed-size and two-layer detailing is limited to selected spacing, width and alignment checks. "
+            "The beam-shear laboratory separately demonstrates selected sectional shear checks and idealized beam envelopes; "
+            "it does not issue construction-ready reinforcement schedules."
         )
         st.warning("Do not use this instructional prototype to approve or certify a real structural design.")
     with st.container(border=True):
@@ -528,7 +539,7 @@ def scope_roadmap() -> None:
         st.markdown(
             "- **Doubly reinforced beam design:** expanded compression-steel selection and layering.\n"
             "- **T-beams and one-way slabs:** flange width, steel design, and detailing.\n"
-            "- **Beam shear:** concrete and stirrup contributions, shear strength, and spacing.\n"
+            "- **Beam shear:** present as an interactive teaching module; future work may add more detailed but still instructional zoning.\n"
             "- **Column design:** axial-load–moment interaction diagrams and reinforcement layouts.\n"
             "- **Optional guided tutor:** AI-led reflection, with numerical calculations remaining in verified Python routines."
         )
@@ -543,6 +554,7 @@ PAGES = {
     "analysis": st.Page(flexural_analysis, title="Flexural analysis", icon=":material/analytics:", url_path="flexural-analysis"),
     "design": st.Page(beam_design, title="Beam design", icon=":material/architecture:", url_path="beam-design"),
     "sizing": st.Page(preliminary_sizing, title="Preliminary sizing", icon=":material/straighten:", url_path="preliminary-sizing"),
+    "shear": st.Page(lambda: shear_page(m), title="Beam shear", icon=":material/waves:", url_path="beam-shear"),
     "studio": st.Page(design_studio, title="What-if design studio", icon=":material/tune:", url_path="design-studio"),
     "scope": st.Page(scope_roadmap, title="Reference & roadmap", icon=":material/menu_book:", url_path="reference-and-roadmap"),
 }
@@ -551,9 +563,9 @@ selected_page = st.navigation(list(PAGES.values()), position="hidden")
 with st.sidebar:
     # The app name doubles as a home link; no redundant "Start here" menu entry.
     st.page_link(PAGES["home"], label="**Concrete Design Explorer**", icon="🏗️")
-    st.caption("ACI 318-19 · Interactive flexure")
+    st.caption("ACI 318-19 · Interactive concrete design")
     st.markdown("**EXPLORE**")
-    for key in ["analysis", "design", "sizing", "studio", "scope"]:
+    for key in ["analysis", "design", "sizing", "shear", "studio", "scope"]:
         st.page_link(PAGES[key])
     st.divider()
     st.markdown("**MATERIAL PROPERTIES**")

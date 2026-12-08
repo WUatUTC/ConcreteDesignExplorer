@@ -1,14 +1,41 @@
 # Concrete Design Explorer
 
-An open, lightweight **Streamlit application for interactive learning and exploration** of reinforced-concrete beam flexure. Its educational topics align with James K. Wight's *Reinforced Concrete: Mechanics and Design*, 8th edition, and it implements **selected ACI 318-19 provisions** in a separate, testable Python calculation engine.
+An open, lightweight **Streamlit application for interactive learning and exploration** of reinforced-concrete beam flexure and one-way shear. Its educational topics align with James K. Wight's *Reinforced Concrete: Mechanics and Design*, 8th edition, and it implements **selected ACI 318-19 provisions** in a separate, testable Python calculation engine.
 
 **Not a code-complete design tool. Do not use for real-world structural design, permitting, or professional signoff.** No external AI service, database, payment method, or student login is needed.
+
+
+## Beam Shear — learning laboratory (ACI 318-19)
+
+The **Beam shear** sidebar tool explores **simply supported and continuous beams** and also accepts a known factored shear at one section. It complements the flexural modules; it is **not professional design software**.
+
+- **Simply supported beam:** exact signed shear envelope for uniform dead load plus a moving uniformly distributed live-load boundary, as used in the Chapter 6 teaching example. Includes the 1.4D case.
+- **Continuous beam (2–4 spans):** a transparent linear-elastic Euler–Bernoulli beam-stiffness model, vertical supports, rotational continuity, and independent *whole-span* uniform live-load patterns (all 2ⁿ combinations). Relative EI can be varied for learning. It does **not** represent the rotations of a full beam–column frame or every possible partial-span pattern.
+- **Shear analysis:** display ACI 318-19 Table 22.5.5.1(a), (b), or (c) depending on actual `Av/s`, along with nominal concrete `Vc`, stirrup `Vs`, reduced `φVn`, separate minimum-stirrup and section-upper-bound checks, and longitudinal/transverse spacing limits.
+- **Stirrup exploration:** compare illustrative #3–#5 vertical stirrup options, 2–6 legs, with spacings rounded **down** by 0.5 in. Compare demands at supports and midspans to discuss zoning; no construction-ready layout is issued.
+- **Support-face discussion:** the user must affirm all ACI §9.4.3.2 conditions before replacing face demand with demand at `d` inward. Simply supported support-face coordinate is measured from the support center.
+- **Instructional questions:** students predict the effect of stirrup spacing, effective depth, minimum reinforcement rules, and load patterns before using the visualizations.
+
+**Assumptions and exclusions:** ordinary nonprestressed, prismatic beam; US customary units; `2.5 <= f'c <= 10 ksi`; ordinary bar stirrups `fyt <= 60 ksi`; rectangular gross area `Ag = bw h`; input longitudinal `As` is the *effective* tension steel at the checked region (top bars for hogging moments). T-beams use web width in shear and a rectangular idealization of `Ag`; for an actual T-section with axial force, the gross-area assumption must be corrected externally. The default `Nu = 0` is constant along the member, not a load-combination envelope. No-point-load or other loading options, torsion, special seismic detailing, deep beams, prestressing, cracked-section EI, full frame effects, anchorage, cutoff requirements, and final stirrup distribution are not automated. **Never use these outputs as construction documents or an approved member design.**
+
+### Verification examples
+
+With `bw=12 in`, `h=23 in`, `d=20 in`, `As=3 in²`, `f'c=4 ksi`, `fyt=60 ksi`:
+
+- No stirrups: `Vc ≈ 23.010 kip`, `φVc ≈ 17.258 kip`. The ordinary-beam minimum stirrup trigger is approximately `11.384 kip`. Therefore 10-kip demand passes both no-stirrup tests; 14-kip demand passes concrete strength alone but **does not** meet the minimum-stirrup exemption criterion.
+- Two-legged #3 at 10 in: `Av = 0.22 in²`, `Vc ≈ 30.358 kip` (branch a), `Vs = 26.40 kip`, `φVn ≈ 42.568 kip` for a demand of 40 kip. Twelve-inch longitudinal spacing gives `φVn ≈ 39.268 kip` and exceeds the 10-inch along-beam limit.
+
+For the lecture's 30-ft simply supported example, `D=1.3 kip/ft`, `L=1.6 kip/ft`, support face at 3 in from center, and `d=23.5 in`, the exact positive critical shear is `Vu ≈ 52.9097 kip`. This matches the revised lecture notes, not the older approximate straight-chord envelope.
+
+Tests: `pytest -q` (all existing flexural tests plus targeted shear/beam-pattern tests).
+
 
 ## Included now
 
 - **Flexural analysis:** singly and doubly reinforced rectangular beams; positive-moment flanged T-beams, with both Whitney-block cases; general strain-compatible steel stress calculation and φ classification. Rectangular sections support either positive or negative moment (top or bottom tension steel).
 - **Interactive cross sections and what-if plots:** experiment with steel area, neutral axis, strength factor, strength and extreme tension strain. Section diagrams show actual mixed-size bar positions, reinforcement centroid and compression block for discrete layouts.
 - **Design with known b and h:** manually configure one or two tension layers, with two bar-size groups (size and count) in each layer. Recalculate area-weighted reinforcement centroid, effective depth, individual layer steel strains, extreme-layer tension strain, and flexural strength for both moment signs. Automatic one-layer uniform-size suggestions remain available (#4 through #11, 2–12 bars).
+- **Beam shear learning laboratory:** simple and continuous beam shear envelopes; sectional concrete and vertical-stirrup strength, minimum steel, spacing checks, and illustrative stirrup alternatives. Detailed assumptions are given below.
 - **Preliminary beam dimensions unknown:** initial strain method (default εt=0.0075) and b/d heuristic, followed by detailed rebar selection/verification for a one-layer section.
 - **Doubly reinforced design:** optional fixed **compression-face** reinforcement (top for positive moment, bottom for negative), with up to two bar-size groups in one compression layer. This is not a complete unconstrained doubly reinforced section design algorithm.
 - Self-contained prediction prompts and explanation of intermediate calculations. No scores are collected.
@@ -51,7 +78,7 @@ Community Cloud offers free hosting for small apps, subject to resource limits, 
 - Horizontal clear spacing for each layer uses §25.2.1: at least the greatest of 1 in, nominal diameter, or 4/3 nominal maximum aggregate size. Two-layer bars are vertically aligned over lower-layer bars where practical, with code minimum vertical clearance 1 in (§25.2.2); this app additionally requires clear vertical spacing at least the **largest nominal bar diameter** as a conservative instructional rule. Cover is entered to the outer stirrup; each layer uses a common centerline based on the largest bar diameter in that layer. Invalid spacing / alignment is flagged and disqualifies the limited design check.
 - For T-beams, the user provides a previously verified effective bf; §6.3.2.1 is **not implemented**. Positive moment and flange in compression only.
 - Simplified treatment of compression steel accounts for net compression within the Whitney block. If the compression-side bars enter tension, the analysis flags it; the designer must reconsider modeling.
-- Not checked: load combinations/analysis and live-load patterns, anchorage/development, stirrups and shear, deflection and serviceability, service-load crack-control steel spacing, exposure/cover compliance, seismic provisions, full 3D geometry, bar curtailment, beam stability, full column/bar-cage detailing, or code edition updates.
+- Beyond the limited shear learning module, **not checked:** general load combinations, arbitrary concentrated-load patterns, lateral frame analysis, anchorage/development, full shear detailing, torsion, deflection and serviceability, service-load crack-control spacing, exposure/cover compliance, seismic provisions, bar curtailment, stability, full column/bar-cage detailing, or code edition updates.
 - Notation and simplified instructional assumptions may differ from practice-specific requirements. Always consult the official code.
 
 ## File structure
@@ -63,6 +90,9 @@ concrete/layout.py         Mixed-bar arrangement, weighted centroids, layer spac
 concrete/flexure.py        Pure-Python strain-compatible flexural analysis
 concrete/design.py         Trial sizing + one-layer rebar selections
 concrete/visuals.py        Original, interactive Plotly drawings
+concrete/shear.py          Selected ACI 318-19 sectional one-way shear formulas
+concrete/beam_shear.py     Simple/continuous beam uniform-load shear envelopes
+pages/shear_page.py        Public interactive shear learning laboratory
 tests/                     Numerical verification checks
 .streamlit/config.toml     Basic theme
 requirements.txt
@@ -72,7 +102,7 @@ requirements.txt
 
 - Complete doubly reinforced beam design including optimized compression steel and full multidirectional detailing.
 - T-beam design, one-way slabs, effective flange width, serviceability and reinforcement detailing.
-- Shear design (next module), then column P–M interaction.
+- Expand illustrative shear zoning/checking, then column P–M interaction.
 - Optional **AI Socratic tutor** (separate configuration; must not be the design calculation authority).
 
 ## References

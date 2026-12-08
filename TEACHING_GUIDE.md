@@ -59,3 +59,16 @@ This guide uses **Prediction → Exploration → Explanation → Verification**.
 For an optional AI tutor, use a narrowly scoped service that receives **only** relevant summary outputs and the student's written explanation. It should ask probing questions and request verification instead of computing capacity or certifying code compliance. No API key is required for this first release, and no student data is saved.
 
 **Compliance note:** All numerical results should be treated as formative and instructor-supervised. The app intentionally does not provide a full design certification.
+
+
+## New module — Beam shear: prediction, load patterns, and stirrup choice
+
+**Activity A (10–15 min):** Before clicking *Analyze*, ask whether `Vu < φVc` means that no stirrups are necessary. Use `bw=12 in`, `h=23 in`, `d=20 in`, `As=3 in²`, `f'c=4 ksi`. Compare `Vu=10` and `14 kip`. Students should discover why the separate `Av,min` trigger matters.
+
+**Activity B (15–20 min):** Given `Vu=40 kip`, compare two-legged #3 stirrups at 10 and 12 in. Explain why 12 in fails in both strength and spacing even though it looks close. Have groups predict the effect of changing `bw`, `d`, and leg count.
+
+**Activity C (15–25 min):** Model a 30-ft simply supported span with `D=1.3 kip/ft`, `L=1.6 kip/ft`. Set support-center-to-face offset 3 in, effective depth 23.5 in, and confirm that all three §9.4.3.2 conditions apply before enabling the `d`-section check. Explore the signed live-load envelope and locate the approximately 52.91-kip critical section.
+
+**Activity D (20–30 min):** Select two or three continuous spans with spanwise dead and live loads. Ask which live-load arrangement governs shear adjacent to each interior support, and why a simply supported reaction formula is not appropriate. Change relative EI to examine redistribution, then compare suggested local stirrup alternatives. Make explicit that a table of locally adequate stirrups is **not** a completed member schedule.
+
+**Instructor emphasis:** The continuous beam model assumes joint rotations are free, continuous beams but no columns, linear elastic EI, uniform loads, and *whole-span* patterns. A real floor/frame, point loads, torsion, anchorage, cutoff and code exceptions require a different, fuller analysis. Students should always justify assumptions and check code scope before trusting a result.
