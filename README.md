@@ -96,7 +96,7 @@ concrete/shear.py          Selected ACI 318-19 sectional one-way shear formulas
 concrete/beam_shear.py     Simple/continuous beam uniform-load shear envelopes
 concrete/shear_layout.py  Illustrative spanwise stirrup positions and pitch
 concrete/shear_visuals.py Original Plotly load, shear-envelope, and reinforcement drawings
-pages/shear_page.py        Separate Shear analysis and Shear design page workflows
+pages/shear_workflows.py        Separate Shear analysis and Shear design page workflows
 tests/                     Numerical verification checks
 .streamlit/config.toml     Basic theme
 requirements.txt

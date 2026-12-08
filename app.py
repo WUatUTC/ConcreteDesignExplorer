@@ -18,7 +18,7 @@ from concrete.design import candidates_for_section, preliminary_size
 from concrete.flexure import Section, analyze
 from concrete.visuals import interaction_charts, section_figure
 from concrete.layout import BarGroup, BarLayout, build_layout, bar_depths_from_compression
-from pages.shear_page import shear_page
+from pages.shear_workflows import shear_page
 
 st.set_page_config(
     page_title="Concrete Design Explorer",
