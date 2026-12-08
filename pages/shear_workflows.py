@@ -15,7 +15,7 @@ from concrete.shear import (
 from concrete.beam_shear import beam_envelope
 from concrete.shear_layout import illustrative_span_layout
 from concrete.shear_visuals import (
-    loaded_beam_figure, reinforcement_elevation_figure, shear_envelope_figure,
+    loaded_beam_figure, reinforcement_elevation_figure, shear_envelope_figure, influence_line_figure, critical_live_loading_figure,
 )
 
 
@@ -89,7 +89,7 @@ def _demand_inputs(s,branch):
         system=st.radio('Structural system',['Simply supported','Continuous (2–4 spans)'],
                         horizontal=True,key='sh_system')
         n=1 if system=='Simply supported' else st.slider('Number of continuous spans',2,4,2,key='sh_nspans')
-        st.caption('Specify **unfactored** uniform dead and live loads. Envelopes use 1.4D and 1.2D+1.6L combinations. For multiple spans, live loads are patterned by whole spans.')
+        st.caption('Specify **unfactored** uniform dead and live loads. Envelopes consider 1.4D and 1.2D+1.6L. For continuous beams, the governing envelope places live load on **positive/negative influence-line regions**, including partial-span regions. Whole-span patterns remain for comparison.')
         span=[];dead=[];live=[];EI=[]
         for i in range(n):
             with st.container(border=True):
@@ -106,7 +106,13 @@ def _demand_inputs(s,branch):
             st.write('Checking at d from a support face requires all three: a compressive reaction in the direction of shear, loading at or near the top, and no concentrated force between the support face and the d section.')
             face=st.number_input('Distance from each support center to its inner face (in)',0.,18.,3.,step=.5,key='sh_face')
             use_d=st.checkbox('I confirm the three conditions apply at the studied supports',value=False,key='sh_dok')
-        env=beam_envelope(span,dead,live,stiffness=EI if EI else None)
+        # The influence-line envelope is the governing learning calculation.
+        # The original whole-span stiffness-pattern model is shown only as a
+        # comparison; it can miss adverse partial-span placement.
+        env=beam_envelope(span,dead,live,stiffness=EI if EI else None,
+                          live_load_method='influence-line')
+        pattern_env=(beam_envelope(span,dead,live,stiffness=EI if EI else None,
+                                   live_load_method='whole-span') if n>1 else None)
         # Render a reference load case, and let students select individual
         # continuous-beam live-load patterns to study the envelope mechanism.
         if n==1:
@@ -119,8 +125,43 @@ def _demand_inputs(s,branch):
             selected=st.selectbox('Displayed load pattern',range(len(cases)),
                     format_func=lambda i: cases[i].name,key='sh_case_cont')
             load_case=list(cases[selected].span_load)
-            st.caption('This drawing shows one load pattern. The envelope below compares **all** 1.4D and whole-span 1.2D+1.6L patterns. No column rotational restraint is included.')
+            st.caption('This drawing shows **one reference whole-span pattern**, not the complete critical moving-live-load arrangement. The governing envelope uses positive and negative regions of the shear influence line. No column rotational restraint is included.')
         st.plotly_chart(loaded_beam_figure(span,dead,live,load_case),use_container_width=True)
+    with st.container(border=True):
+        st.markdown('### Explore shear influence lines and moving live loads')
+        st.write('Choose a section. A moving **unit downward force** determines its shear influence line. A distributed live load is then applied **only where the ordinates have the sign** that increases the selected shear extreme.')
+        c1,c2=st.columns(2)
+        with c1:
+            inspected=c1.selectbox('Inspect span',list(range(n)),
+                        format_func=lambda i:f'Span {i+1}',key='sh_il_span')
+        with c2:
+            chosen_x=st.slider('Section distance from left span support (ft)',
+                        min_value=0.,max_value=float(span[inspected]),
+                        value=float(span[inspected])/2.,step=.25,key='sh_il_position')
+        inf=env.shear_influence_line(inspected,chosen_x,points_per_span=90)
+        st.plotly_chart(influence_line_figure(inf,env.support_positions),use_container_width=True)
+        selected_sign=st.radio('Display governing partial-span live loading',
+                       ['Maximum positive shear','Minimum negative shear'],
+                       horizontal=True,key='sh_il_load_sign')
+        st.plotly_chart(critical_live_loading_figure(span,dead,live,inf,
+                       extreme='positive' if selected_sign.startswith('Maximum') else 'negative'),
+                       use_container_width=True)
+        with st.expander('See the influence-line integration used for moving uniform live loading'):
+            st.latex(r'V_{u,\max}=V_{1.2D}+1.6\sum_j w_{L,j}\int_{I_V>0} I_V(z)\,dz')
+            st.latex(r'V_{u,\min}=V_{1.2D}+1.6\sum_j w_{L,j}\int_{I_V<0} I_V(z)\,dz')
+            st.caption('The actual envelope also checks 1.4D. The integration is performed over the positive or negative portion of each span influence line using exact piecewise cubic areas in this elastic model.')
+        columns=st.columns(3)
+        columns[0].metric('Maximum factored live-load shear',f'+{inf.positive_live_kip:.2f} kip')
+        columns[1].metric('Minimum factored live-load shear',f'{inf.negative_live_kip:.2f} kip')
+        vm,vp=env.at(inspected,chosen_x)
+        columns[2].metric('Maximum studied |Vu| at section',f'{max(abs(vm),abs(vp)):.2f} kip')
+        if pattern_env is not None:
+            pmin,pmax=pattern_env.at(inspected,chosen_x)
+            st.caption(f'At this section: influence-line envelope = [{vm:.2f}, {vp:.2f}] kip; '
+                       f'whole-span pattern envelope = [{pmin:.2f}, {pmax:.2f}] kip. '
+                       'Positive and negative live-load regions are separate loading cases, not simultaneous loads.')
+        else:
+            st.caption('For the simply supported beam, positive shear is maximized by loading to the right of the selected section, and negative shear by loading to the left.')
     with st.container(border=True):
         st.markdown('### 3 · Shear-force envelope')
         try:
@@ -131,12 +172,12 @@ def _demand_inputs(s,branch):
             st.error(f'Support geometry: {exc}')
             st.stop()
         st.plotly_chart(shear_envelope_figure(env,face_offset_in=face,d_in=s.d,
-                                              critical_d=use_d),use_container_width=True)
+                                              critical_d=use_d,comparison_env=pattern_env),use_container_width=True)
         v1,v2,v3=st.columns(3)
         v1.metric('Governing studied |Vu|',f'{vu:.2f} kip')
         v2.metric('Governing span',f'{peak[0]+1}')
         v3.metric('Station within span',f'{peak[1]:.2f} ft')
-        st.caption('The curves are the maximum and minimum **signed** shear; shaded band marks the range between the bounds (not every value is an independently realizable loading case). Dotted vertical lines identify the checked support-adjacent stations. Positive and negative shear are both considered in |Vu|.')
+        st.caption('The solid curves are the maximum and minimum **signed** shear from critical moving uniform live-load placement. Dashed gray curves compare whole-span live-load patterns for continuous beams. The shaded region shows the bounds, not a simultaneous loading case. Dotted lines indicate support-adjacent checking stations.')
         rows=[]
         support_rows=env.support_checks(face,s.d,use_d)
         for i,L in enumerate(env.spans):
@@ -260,7 +301,7 @@ def _design(s,branch,vu,env,face,use_d,span_demands):
         st.markdown('#### Shear-force envelope versus selected span capacities')
         st.plotly_chart(shear_envelope_figure(env,capacities=[z.capacity_kip for z in layouts],
                         face_offset_in=face,d_in=s.d,critical_d=use_d),use_container_width=True)
-        st.caption('Each dashed ±φVn line is the selected sectional capacity for that span. The corresponding stirrups were selected using the maximum |Vu| in its studied checking region. The shear envelope is a learning model, not a construction-ready design analysis.')
+        st.caption('Each dashed ±φVn line is the selected sectional capacity for that span. Stirrups are selected using the maximum |Vu| from the moving-live-load envelope in the studied checking region. This is an elastic learning model, not a construction-ready design analysis.')
         st.warning('This is **not a construction reinforcement schedule**. Anchorages and hooks, beam supports and columns, reinforcement cutoffs, changes of effective depth and top/bottom As, shear transfer near supports, torsion, and full ACI member detailing must be checked separately.')
 
 

@@ -10,13 +10,16 @@ An open, lightweight **Streamlit application for interactive learning and explor
 The sidebar now has two clearly separated tools: **Shear analysis** (`/beam-shear`, preserving the old link) checks **existing** stirrups, and **Shear design** (`/beam-shear-design`) guides students in **selecting** vertical stirrups for a studied factored shear demand. Both support simply supported and continuous beams or accept a known factored shear at one section. These are learning tools, **not professional design software**.
 
 - **Simply supported beam:** exact signed shear envelope for uniform dead load plus a moving uniformly distributed live-load boundary, as used in the Chapter 6 teaching example. Includes the 1.4D case.
-- **Continuous beam (2–4 spans):** a transparent linear-elastic Euler–Bernoulli beam-stiffness model, vertical supports, rotational continuity, and independent *whole-span* uniform live-load patterns (all 2ⁿ combinations). Relative EI can be varied for learning. It does **not** represent the rotations of a full beam–column frame or every possible partial-span pattern.
+- **Continuous beam (2–4 spans):** a transparent linear-elastic Euler–Bernoulli beam-stiffness model, vertical supports, and rotational continuity. The default **influence-line moving-uniform-live-load envelope** applies live load on the positive or negative portions of the shear influence line, even within a single span. The earlier independent **whole-span patterns** (all 2ⁿ combinations) remain as a dashed-line comparison. Relative EI can be varied for learning. It does **not** represent the rotations of a full beam–column frame.
 - **Shear analysis:** enter an existing stirrup bar, leg count, and spacing (or no stirrups). Inspect the ACI 318-19 Table 22.5.5.1(a), (b), or (c) `Vc` branch selected from *actual* `Av/s`, nominal `Vc`, steel `Vs`, reduced `φVn`, and separate strength/minimum-stirrup/spacing checks. Compare the existing capacity to the signed shear-force envelope.
 - **Shear design:** compare #3–#5 vertical stirrups with 2–6 legs and maximum spacings rounded **down** by 0.5 in. Select an alternative and examine a *schematic uniform-per-span* shear reinforcement elevation showing stirrup locations and spanwise maximum spacing. Its diagram is based on the studied maximum `|Vu|` in each span, not on a professional detailing optimization or approval.
-- **Beam and load diagrams:** support geometry and individual uniform dead/live loads are drawn for all spans. Students can select an illustrated factored loading pattern, while the shear envelope always considers all included combinations. The simple-span envelope includes moving live-load boundaries; the continuous-beam envelope uses whole-span patterns.
-- **Shear envelopes and strength comparison:** interactive curves show positive and negative signed shear demand, critical-station guides, and dashed selected `±φVn` capacities (constant for analysis; per span for the illustrative design).
+- **Beam and load diagrams:** support geometry and individual uniform dead/live loads are drawn for all spans. Students can select an illustrated factored loading pattern, while the shear envelope always considers all included combinations. The exact simply supported moving-load envelope is retained; continuous beams now use influence-line-based partial-span loading for their governing envelope. The old whole-span patterns are displayed as a comparison, not substituted for critical moving loading.
+- **Moving-load influence-line explorer:** choose any shear section, inspect its unit-load influence line and positive/negative critical live-load regions, and see a beam loading sketch for either shear extreme. A cubic influence-line integral computes each moving-uniform-live-load contribution.
+- **Shear envelopes and strength comparison:** interactive curves show positive and negative signed shear demand, whole-span-pattern comparison curves for continuous beams, critical-station guides, and dashed selected `±φVn` capacities (constant for analysis; per span for the illustrative design).
 - **Support-face discussion:** the user must affirm all ACI §9.4.3.2 conditions before replacing face demand with demand at `d` inward. Simply supported support-face coordinate is measured from the support center.
 - **Instructional questions:** students predict the effect of stirrup spacing, effective depth, minimum reinforcement rules, and load patterns before using the visualizations.
+
+**Moving-load scope:** this app models a **uniformly distributed reducible live load** placed over adverse influence-line regions, **not moving concentrated vehicle/axle loads**, nonuniform lane loading, or generalized load combinations. The influence lines use constant elastic EI within each span and freely rotating vertical supports. Changing reinforcement along a real continuous beam can alter effective depth and stiffness and requires separate member checks.
 
 **Assumptions and exclusions:** ordinary nonprestressed, prismatic beam; US customary units; `2.5 <= f'c <= 10 ksi`; ordinary bar stirrups `fyt <= 60 ksi`; rectangular gross area `Ag = bw h`; input longitudinal `As` is the *effective* tension steel at the checked region (top bars for hogging moments). T-beams use web width in shear and a rectangular idealization of `Ag`; for an actual T-section with axial force, the gross-area assumption must be corrected externally. The default `Nu = 0` is constant along the member, not a load-combination envelope. No-point-load or other loading options, torsion, special seismic detailing, deep beams, prestressing, cracked-section EI, full frame effects, anchorage, cutoff requirements, and final stirrup distribution are not automated. **Never use these outputs as construction documents or an approved member design.**
 
@@ -29,7 +32,7 @@ With `bw=12 in`, `h=23 in`, `d=20 in`, `As=3 in²`, `f'c=4 ksi`, `fyt=60 ksi`:
 
 For the lecture's 30-ft simply supported example, `D=1.3 kip/ft`, `L=1.6 kip/ft`, support face at 3 in from center, and `d=23.5 in`, the exact positive critical shear is `Vu ≈ 52.9097 kip`. This matches the revised lecture notes, not the older approximate straight-chord envelope.
 
-Tests: `pytest -q` (all existing flexural tests plus targeted shear/beam-pattern tests).
+Tests: `pytest -q` (all flexural, shear, and influence-line moving-loading tests).
 
 
 ## Included now
@@ -93,10 +96,10 @@ concrete/flexure.py        Pure-Python strain-compatible flexural analysis
 concrete/design.py         Trial sizing + one-layer rebar selections
 concrete/visuals.py        Original, interactive Plotly drawings
 concrete/shear.py          Selected ACI 318-19 sectional one-way shear formulas
-concrete/beam_shear.py     Simple/continuous beam uniform-load shear envelopes
+concrete/beam_shear.py     Simple/continuous shear envelopes and elastic shear influence-line integration
 concrete/shear_layout.py  Illustrative spanwise stirrup positions and pitch
 concrete/shear_visuals.py Original Plotly load, shear-envelope, and reinforcement drawings
-pages/shear_workflows.py        Separate Shear analysis and Shear design page workflows
+pages/shear_workflows.py   Separate Shear analysis and Shear design page workflows
 tests/                     Numerical verification checks
 .streamlit/config.toml     Basic theme
 requirements.txt

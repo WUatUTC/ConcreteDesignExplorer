@@ -73,12 +73,14 @@ def loaded_beam_figure(spans_ft, dead, live, load_factor=None, title='Beam and a
 
 
 def shear_envelope_figure(env, capacities=None, face_offset_in=None, d_in=None,
-                          critical_d=False):
+                          critical_d=False, comparison_env=None):
     """Plot both signed envelope boundaries and optional selected per-span φVn.
 
     Envelope for simple spans accounts for moving live-load boundaries; continuous
     spans account for whole-span live-load patterns in the FE model.
     """
+    if comparison_env is not None and comparison_env.spans != env.spans:
+        raise ValueError("Comparison envelope must use the same span geometry.")
     fig=go.Figure()
     left=0.
     for i,L in enumerate(env.spans):
@@ -93,6 +95,15 @@ def shear_envelope_figure(env, capacities=None, face_offset_in=None, d_in=None,
                                  fill='tonexty',fillcolor='rgba(120,153,185,.13)',
                                  name='Maximum Vu',showlegend=i==0,legendgroup='upper',
                                  hovertemplate='x=%{x:.2f} ft<br>Vmax=%{y:.2f} kip<extra></extra>'))
+        if comparison_env is not None:
+            compare=[comparison_env.at(i,float(x)) for x in local]
+            for which,title in [(0,'Whole-span pattern minimum'),(1,'Whole-span pattern maximum')]:
+                vals=[v[which] for v in compare]
+                fig.add_trace(go.Scatter(x=g,y=vals,mode='lines',
+                             line=dict(color='#646e7c',width=1.7,dash='dash'),
+                             name=title,showlegend=i==0,
+                             legendgroup='pattern_'+str(which),
+                             hovertemplate='x=%{x:.2f} ft<br>'+title+'=%{y:.2f} kip<extra></extra>'))
         if capacities is not None:
             cap=capacities[i]
             for sign in [-1,1]:
@@ -152,3 +163,100 @@ def reinforcement_elevation_figure(layouts: list[SpanStirrupLayout]):
     fig.update_layout(title=dict(text='Selected stirrup arrangement (instructional elevation)',
                                  font=dict(size=15,color=INK),x=.03))
     return _axis(fig,total,-1.40,1.43,305)
+
+
+def influence_line_figure(influence, support_positions):
+    """Unit-load shear influence line and exact adverse UDL loading intervals.
+
+    Colored vertical bands show where a moving uniform *live load* should be
+    applied to maximize positive (blue) and negative (amber) factored shear.
+    Only one sign of the influence line is loaded for either extreme.
+    """
+    fig=go.Figure()
+    pos_color='rgba(54,129,174,.14)'
+    neg_color='rgba(196,124,70,.14)'
+    for z0,z1 in influence.positive_regions:
+        if z1-z0>1e-7:
+            fig.add_vrect(x0=z0,x1=z1,fillcolor=pos_color,line_width=0,layer='below')
+    for z0,z1 in influence.negative_regions:
+        if z1-z0>1e-7:
+            fig.add_vrect(x0=z0,x1=z1,fillcolor=neg_color,line_width=0,layer='below')
+    fig.add_trace(go.Scatter(x=influence.positions_ft,y=influence.ordinates,
+            name='Shear influence line',mode='lines',line=dict(color=INK,width=2.5),
+            hovertemplate='Moving load at x=%{x:.2f} ft<br>Shear ordinate=%{y:.3f}<extra></extra>'))
+    fig.add_hline(y=0,line_color='#7a8790',line_width=1)
+    x= float(support_positions[influence.target_span]+influence.station_ft)
+    fig.add_vline(x=x,line_dash='dot',line_color='#ad463a',line_width=2,
+                  annotation_text='Selected section',annotation_position='top right')
+    for j,location in enumerate(support_positions):
+        fig.add_vline(x=float(location),line_color='#bdc8d0',line_width=1,
+                      annotation_text=chr(65+j),annotation_position='bottom')
+    fig.add_trace(go.Scatter(x=[None],y=[None],mode='markers',name='Load for maximum +Vu',
+                 marker=dict(color=pos_color,size=11,symbol='square')))
+    fig.add_trace(go.Scatter(x=[None],y=[None],mode='markers',name='Load for minimum −Vu',
+                 marker=dict(color=neg_color,size=11,symbol='square')))
+    fig.update_layout(height=355,margin=dict(l=15,r=25,t=30,b=55),
+                 xaxis_title='Position of moving unit load (ft)',
+                 yaxis_title='Shear influence-line ordinate (dimensionless)',
+                 hovermode='x',legend=dict(orientation='h',y=-.32))
+    return fig
+
+
+def critical_live_loading_figure(spans_ft, dead_klf, live_klf, influence,
+                                 extreme='positive'):
+    """Beam elevation displaying influence-line-selected partial-span live loads.
+
+    Factored dead load is present throughout. Colored arrows identify only the
+    regions loaded by factored live load to maximize the requested shear sign.
+    This figure explains the demand envelope, not a load specification.
+    """
+    if extreme not in ('positive','negative'):
+        raise ValueError("Choose positive or negative shear extreme.")
+    if not (len(spans_ft)==len(dead_klf)==len(live_klf)):
+        raise ValueError("Span, dead load and live load arrays must match.")
+    boundaries=np.cumsum([0.,*spans_ft]);total=float(boundaries[-1])
+    fig=go.Figure()
+    fig.add_shape(type='line',x0=0,x1=total,y0=0,y1=0,
+                  line=dict(color=INK,width=7))
+    _supports(fig,boundaries)
+    for i,L in enumerate(spans_ft):
+        start=boundaries[i]
+        xs=np.linspace(start+.05*L,start+.95*L,8)
+        if dead_klf[i]>0:
+            for xx in xs:
+                fig.add_annotation(x=float(xx),y=.12,ax=float(xx),ay=.95,
+                                   xref='x',yref='y',axref='x',ayref='y',
+                                   text='',showarrow=True,arrowhead=2,
+                                   arrowwidth=1.2,arrowcolor='#8997a0')
+        fig.add_annotation(x=start+.5*L,y=1.06,
+                text=f'1.2D={1.2*dead_klf[i]:.2f} kip/ft',
+                showarrow=False,font=dict(size=11,color='#667681'))
+        fig.add_annotation(x=start+.5*L,y=-.92,text=f'{L:g} ft',
+                showarrow=False,font=dict(size=11,color=INK))
+    regions=influence.positive_regions if extreme=='positive' else influence.negative_regions
+    for a,b in regions:
+        if b-a<=1e-7:
+            continue
+        mid=(a+b)/2
+        j=min(len(spans_ft)-1,int(np.searchsorted(boundaries[1:],mid,side='right')))
+        if live_klf[j]<=1e-12:
+            continue
+        fig.add_shape(type='rect',x0=a,x1=b,y0=1.23,y1=1.43,
+                line=dict(width=0),fillcolor='rgba(47,125,170,.22)' if extreme=='positive' else 'rgba(197,118,62,.22)')
+        xvals=np.linspace(a+.05*(b-a),b-.05*(b-a),
+                          min(14,max(2,int((b-a)/3)+1)))
+        for xx in xvals:
+            fig.add_annotation(x=float(xx),y=.14,ax=float(xx),ay=1.45,
+                               xref='x',yref='y',axref='x',ayref='y',
+                               text='',showarrow=True,arrowhead=2,
+                               arrowwidth=1.65,arrowcolor='#3380ac' if extreme=='positive' else '#c57740')
+        fig.add_annotation(x=mid,y=1.79,text=f'1.6L={1.6*live_klf[j]:.2f} kip/ft',
+                 showarrow=False,font=dict(size=11,color=INK))
+    section_x=float(boundaries[influence.target_span]+influence.station_ft)
+    fig.add_annotation(x=section_x,y=-.04,ax=section_x,ay=-.67,
+                       xref='x',yref='y',axref='x',ayref='y',showarrow=True,
+                       arrowhead=2,arrowcolor='#ae4b47',arrowwidth=2,text='Section')
+    sign='maximum positive' if extreme=='positive' else 'minimum negative'
+    fig.update_layout(title=dict(text=f'Critical partial-span live loading for {sign} shear',
+                                 font=dict(size=15,color=INK),x=.03))
+    return _axis(fig,total,-1.22,2.15,305)
