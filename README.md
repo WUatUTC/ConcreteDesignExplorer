@@ -7,12 +7,14 @@ An open, lightweight **Streamlit application for interactive learning and explor
 
 ## Beam Shear — learning laboratory (ACI 318-19)
 
-The **Beam shear** sidebar tool explores **simply supported and continuous beams** and also accepts a known factored shear at one section. It complements the flexural modules; it is **not professional design software**.
+The sidebar now has two clearly separated tools: **Shear analysis** (`/beam-shear`, preserving the old link) checks **existing** stirrups, and **Shear design** (`/beam-shear-design`) guides students in **selecting** vertical stirrups for a studied factored shear demand. Both support simply supported and continuous beams or accept a known factored shear at one section. These are learning tools, **not professional design software**.
 
 - **Simply supported beam:** exact signed shear envelope for uniform dead load plus a moving uniformly distributed live-load boundary, as used in the Chapter 6 teaching example. Includes the 1.4D case.
 - **Continuous beam (2–4 spans):** a transparent linear-elastic Euler–Bernoulli beam-stiffness model, vertical supports, rotational continuity, and independent *whole-span* uniform live-load patterns (all 2ⁿ combinations). Relative EI can be varied for learning. It does **not** represent the rotations of a full beam–column frame or every possible partial-span pattern.
-- **Shear analysis:** display ACI 318-19 Table 22.5.5.1(a), (b), or (c) depending on actual `Av/s`, along with nominal concrete `Vc`, stirrup `Vs`, reduced `φVn`, separate minimum-stirrup and section-upper-bound checks, and longitudinal/transverse spacing limits.
-- **Stirrup exploration:** compare illustrative #3–#5 vertical stirrup options, 2–6 legs, with spacings rounded **down** by 0.5 in. Compare demands at supports and midspans to discuss zoning; no construction-ready layout is issued.
+- **Shear analysis:** enter an existing stirrup bar, leg count, and spacing (or no stirrups). Inspect the ACI 318-19 Table 22.5.5.1(a), (b), or (c) `Vc` branch selected from *actual* `Av/s`, nominal `Vc`, steel `Vs`, reduced `φVn`, and separate strength/minimum-stirrup/spacing checks. Compare the existing capacity to the signed shear-force envelope.
+- **Shear design:** compare #3–#5 vertical stirrups with 2–6 legs and maximum spacings rounded **down** by 0.5 in. Select an alternative and examine a *schematic uniform-per-span* shear reinforcement elevation showing stirrup locations and spanwise maximum spacing. Its diagram is based on the studied maximum `|Vu|` in each span, not on a professional detailing optimization or approval.
+- **Beam and load diagrams:** support geometry and individual uniform dead/live loads are drawn for all spans. Students can select an illustrated factored loading pattern, while the shear envelope always considers all included combinations. The simple-span envelope includes moving live-load boundaries; the continuous-beam envelope uses whole-span patterns.
+- **Shear envelopes and strength comparison:** interactive curves show positive and negative signed shear demand, critical-station guides, and dashed selected `±φVn` capacities (constant for analysis; per span for the illustrative design).
 - **Support-face discussion:** the user must affirm all ACI §9.4.3.2 conditions before replacing face demand with demand at `d` inward. Simply supported support-face coordinate is measured from the support center.
 - **Instructional questions:** students predict the effect of stirrup spacing, effective depth, minimum reinforcement rules, and load patterns before using the visualizations.
 
@@ -35,7 +37,7 @@ Tests: `pytest -q` (all existing flexural tests plus targeted shear/beam-pattern
 - **Flexural analysis:** singly and doubly reinforced rectangular beams; positive-moment flanged T-beams, with both Whitney-block cases; general strain-compatible steel stress calculation and φ classification. Rectangular sections support either positive or negative moment (top or bottom tension steel).
 - **Interactive cross sections and what-if plots:** experiment with steel area, neutral axis, strength factor, strength and extreme tension strain. Section diagrams show actual mixed-size bar positions, reinforcement centroid and compression block for discrete layouts.
 - **Design with known b and h:** manually configure one or two tension layers, with two bar-size groups (size and count) in each layer. Recalculate area-weighted reinforcement centroid, effective depth, individual layer steel strains, extreme-layer tension strain, and flexural strength for both moment signs. Automatic one-layer uniform-size suggestions remain available (#4 through #11, 2–12 bars).
-- **Beam shear learning laboratory:** simple and continuous beam shear envelopes; sectional concrete and vertical-stirrup strength, minimum steel, spacing checks, and illustrative stirrup alternatives. Detailed assumptions are given below.
+- **Separate Shear analysis and Shear design pages:** beam elevation with applied loads, signed shear-force envelopes for simple/continuous beams, existing-reinforcement checks, and illustrative uniform-per-span selected stirrup elevations. Both pages retain the same deterministic ACI 318-19 teaching calculation engine.
 - **Preliminary beam dimensions unknown:** initial strain method (default εt=0.0075) and b/d heuristic, followed by detailed rebar selection/verification for a one-layer section.
 - **Doubly reinforced design:** optional fixed **compression-face** reinforcement (top for positive moment, bottom for negative), with up to two bar-size groups in one compression layer. This is not a complete unconstrained doubly reinforced section design algorithm.
 - Self-contained prediction prompts and explanation of intermediate calculations. No scores are collected.
@@ -92,7 +94,9 @@ concrete/design.py         Trial sizing + one-layer rebar selections
 concrete/visuals.py        Original, interactive Plotly drawings
 concrete/shear.py          Selected ACI 318-19 sectional one-way shear formulas
 concrete/beam_shear.py     Simple/continuous beam uniform-load shear envelopes
-pages/shear_page.py        Public interactive shear learning laboratory
+concrete/shear_layout.py  Illustrative spanwise stirrup positions and pitch
+concrete/shear_visuals.py Original Plotly load, shear-envelope, and reinforcement drawings
+pages/shear_page.py        Separate Shear analysis and Shear design page workflows
 tests/                     Numerical verification checks
 .streamlit/config.toml     Basic theme
 requirements.txt
@@ -102,7 +106,7 @@ requirements.txt
 
 - Complete doubly reinforced beam design including optimized compression steel and full multidirectional detailing.
 - T-beam design, one-way slabs, effective flange width, serviceability and reinforcement detailing.
-- Expand illustrative shear zoning/checking, then column P–M interaction.
+- Expand illustrative shear zoning beyond uniform-per-span layouts, and add more member-level checks; then column P–M interaction.
 - Optional **AI Socratic tutor** (separate configuration; must not be the design calculation authority).
 
 ## References

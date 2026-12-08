@@ -255,10 +255,11 @@ def home() -> None:
     with st.container(border=True):
         l, r = st.columns([2, 1], gap="large")
         with l:
-            st.markdown("#### ↔️ Beam shear exploration")
-            st.write("Investigate shear envelopes for simple and continuous beams, concrete contributions, and conceptual stirrup alternatives under ACI 318-19.")
+            st.markdown("#### ↔️ Beam shear analysis & design")
+            st.write("Examine loaded-beam diagrams and shear-force envelopes, check existing stirrups, and visualize selected reinforcement for simply supported and continuous beams.")
         with r:
-            st.page_link(PAGES["shear"], label="Explore shear", icon=":material/arrow_forward:")
+            st.page_link(PAGES["shear_analysis"], label="Shear analysis", icon=":material/analytics:")
+            st.page_link(PAGES["shear_design"], label="Shear design", icon=":material/architecture:")
 
     with st.container(border=True):
         l, r = st.columns([2, 1], gap="large")
@@ -539,7 +540,7 @@ def scope_roadmap() -> None:
         st.markdown(
             "- **Doubly reinforced beam design:** expanded compression-steel selection and layering.\n"
             "- **T-beams and one-way slabs:** flange width, steel design, and detailing.\n"
-            "- **Beam shear:** present as an interactive teaching module; future work may add more detailed but still instructional zoning.\n"
+            "- **Beam shear:** analysis and design learning pages now include load diagrams, envelopes, and illustrative reinforcement elevations; construction detailing remains out of scope.\n"
             "- **Column design:** axial-load–moment interaction diagrams and reinforcement layouts.\n"
             "- **Optional guided tutor:** AI-led reflection, with numerical calculations remaining in verified Python routines."
         )
@@ -554,7 +555,8 @@ PAGES = {
     "analysis": st.Page(flexural_analysis, title="Flexural analysis", icon=":material/analytics:", url_path="flexural-analysis"),
     "design": st.Page(beam_design, title="Beam design", icon=":material/architecture:", url_path="beam-design"),
     "sizing": st.Page(preliminary_sizing, title="Preliminary sizing", icon=":material/straighten:", url_path="preliminary-sizing"),
-    "shear": st.Page(lambda: shear_page(m), title="Beam shear", icon=":material/waves:", url_path="beam-shear"),
+    "shear_analysis": st.Page(lambda: shear_page(m, mode="analysis"), title="Shear analysis", icon=":material/analytics:", url_path="beam-shear"),
+    "shear_design": st.Page(lambda: shear_page(m, mode="design"), title="Shear design", icon=":material/architecture:", url_path="beam-shear-design"),
     "studio": st.Page(design_studio, title="What-if design studio", icon=":material/tune:", url_path="design-studio"),
     "scope": st.Page(scope_roadmap, title="Reference & roadmap", icon=":material/menu_book:", url_path="reference-and-roadmap"),
 }
@@ -565,7 +567,7 @@ with st.sidebar:
     st.page_link(PAGES["home"], label="**Concrete Design Explorer**", icon="🏗️")
     st.caption("ACI 318-19 · Interactive concrete design")
     st.markdown("**EXPLORE**")
-    for key in ["analysis", "design", "sizing", "shear", "studio", "scope"]:
+    for key in ["analysis", "design", "sizing", "shear_analysis", "shear_design", "studio", "scope"]:
         st.page_link(PAGES[key])
     st.divider()
     st.markdown("**MATERIAL PROPERTIES**")
