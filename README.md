@@ -119,3 +119,27 @@ requirements.txt
 - ACI, *Building Code Requirements for Structural Concrete (ACI 318-19)*. Consult a properly licensed copy of the code for complete requirements.
 
 Developed by Dr. Wu @ UT Chattanooga. The application provides original instructional diagrams and simplified workflows; no copyrighted textbook or code pages are redistributed. It does not implement every topic, example, or requirement from either reference.
+
+## Structural Analysis — RC beam moment explorer
+
+**New teaching page:** `/beam-moment-analysis` (sidebar **Structural analysis**). Students can study **maximum factored positive and negative bending moments** for two to four continuous spans under gravity loads. It is intentionally separate from the flexural **section-strength** analysis and **beam design** tools, which calculate capacities rather than the force demands.
+
+- **Original built-in example:** 26–30–28 ft, 12×26-in beam, 16×16-in columns, 6-in slab, 21-ft total tributary width, 25-psf superimposed dead load and 60-psf live load. This is **not** the assigned Wight textbook exercise or its published solution. All inputs are adjustable.
+- **Floor loading:** estimate the slab self-weight, beam-web *drop beneath the slab* (avoids counting the slab-concrete volume twice), superimposed dead load and floor live load. Alternatively enter dead and live **beam line loads** independently by span. Users must verify tributary load paths and other loads before engineering interpretation.
+- **Elastic continuous-beam stiffness model:** linear Euler–Bernoulli members with vertical joint translations restrained. Adjacent spans share joint rotations. Column restraint may be omitted, or approximated by rotational springs for upper and lower columns; the latter assume no sway and prescribed far-end rotation conditions (fixed or pinned). Change EI factors and column stiffness to observe redistribution. This is **not** a plane-frame analysis, full structural model, or reinforcement design calculation.
+- **Loads and moment envelopes:** 1.4D plus all `2^n` combinations of whole-span on/off live load in 1.2D+1.6L. Display an applied-load diagram, the selected moment curve and the min/max envelope. A table reports positive moments at midspan and maximum positive moments in each *clear span*, plus the most negative moments at the **actual left and right support faces**, with the governing load patterns and downloadable CSV.
+- **Approximate ACI coefficients for comparison:** selected ACI 318-19 §6.5.2 approximate moments are evaluated **only** after §6.5.1 applicability checks, and only in the limited supported cases (integral column joints, common spanwise D/L and EI). Display a side-by-side ACI-versus-elastic table. This is an explanatory comparison, not a claim that the approximate moments must equal an exact frame solution.
+- **Optional influence lines:** select a moment section and visualize its influence line; see the difference between whole-span patterns and a *moving uniformly distributed live load* placed over positive/negative influence regions. The primary structural-analysis results retain whole-span patterns for clarity. Point-load/axle vehicles, frame lateral effects, and realistic cracked stiffness are **not** modeled.
+
+ACI reference: §6.5.1 applicability, Table 6.5.2 approximate moments, and Chapter 5 gravity load factors (subject to current code scope and governing loading standard). Complete frame-modeling, pattern-loading, deflection, column moment, redistribution, development, and capacity checks remain out of scope. Students should defend modeling assumptions and verify the computed section moments with hand calculations or another trusted model.
+
+### New module files
+
+```
+concrete/moment_frame.py       Linear continuous-beam FE gravity patterns and column rotational springs
+concrete/moment_aci.py         Conditional ACI §6.5 approximate-moment comparison
+concrete/moment_influence.py   Moving uniform live-load moment influence lines
+concrete/moment_visuals.py     Original loading, moment-envelope and influence-line diagrams
+pages/moment_workflows.py     Structural Analysis classroom page
+ tests/test_moment_analysis.py  Numerical, geometry, UI-route and influence-line regressions
+```

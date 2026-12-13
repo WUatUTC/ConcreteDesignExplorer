@@ -86,3 +86,23 @@ For an optional AI tutor, use a narrowly scoped service that receives **only** r
 6. Explore a two-span continuous beam with unequal loads. The app determines zoning **independently from each support toward each span midpoint**. Discuss why the opposite halves need not use the same spacing, and why final professional design still requires bar cutoff, anchorage, first stirrup, support-transfer and other checks.
 
 **Instructional scope:** Zone boundaries are selected from a discretized moving-live-load shear envelope and a simple bar-count indicator. This is a teaching demonstration, not a fabricated reinforcement schedule. The first-stirrup and transition bar locations are illustrative; actual placement must meet the full ACI provisions and project-specific load and support conditions.
+
+## Structural Analysis for RC Beam Design — sample lesson
+
+**Why this exists:** Section design needs an appropriate factored moment demand `Mu`. In continuous floor beams, positive midspan moments and negative support-face moments are produced by different **live-load patterns**. The app makes this distinction interactive without turning the course into software-driven button clicking.
+
+**Original practice problem (not the assigned textbook exercise):** use the 26-ft, 30-ft and 28-ft three-span example with 12×26-in concrete beams, 16×16-in columns, 6-in slab, a 21-ft tributary floor width, 25-psf superimposed dead loading, and 60-psf live loading. The beam drops below the slab; changing the column EI stiffness and the live-load pattern changes the moment envelope.
+
+**Suggested classroom sequence (25–35 minutes):**
+
+1. Start with an unrestrained continuous beam. Before running the app, ask whether placing live load on **every** span produces the maximum positive moment in the middle span and the maximum negative at each interior support. Sketch the expected signs.
+2. Select individual pattern cases and compare moment diagrams. Discuss why adjacent-span loading and alternate-span loading affect different target sections.
+3. Read `Mu` at the **support faces**, not at the column centerlines. Explain the possible difference between the left- and right-face moments of the same column joint, especially when columns have rotational stiffness.
+4. Add upper and lower column rotational springs. Predict the increase in exterior-support negative moment and corresponding decrease in positive span moment; verify numerically.
+5. With the applicability conditions satisfied, compare the independent ACI 318-19 coefficient calculation and the elastic stiffness results. Ask students to explain the discrepancies rather than assume either table is a universal design answer.
+6. Optionally select a section and draw the moment influence line; compare whole-span live-load patterns to a moving uniformly distributed live load that occupies adverse influence-line regions.
+7. Require at least one hand-verification of load conversion, a support or span moment, and the **governing pattern** before transferring `Mu` to the flexural design module.
+
+**Instructor-only verification:** The uploaded textbook problem and author-provided summary table, if available, should be retained as **private reference material**, never copied as a public default or published answer key. Check published answers using the same line-load, stiffness, support/end-restraint, and face-coordinate assumptions; the approximate column-spring model is not expected to reproduce every value from a detailed beam–column frame analysis.
+
+**Limitations:** small-displacement linear elastic beam theory; modeled column stiffness is a rotational spring, not the complete plane frame; no sidesway, diaphragm force redistribution, cracked-section iteration, member-end rigid offsets, point loads, lateral forces, or dynamic/seismic loading. The current tool does not produce an engineer-sealed building design.

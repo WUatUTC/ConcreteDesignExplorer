@@ -19,6 +19,7 @@ from concrete.flexure import Section, analyze
 from concrete.visuals import interaction_charts, section_figure
 from concrete.layout import BarGroup, BarLayout, build_layout, bar_depths_from_compression
 from pages.shear_workflows import shear_page
+from pages.moment_workflows import moment_page
 
 st.set_page_config(
     page_title="Concrete Design Explorer",
@@ -251,6 +252,14 @@ def home() -> None:
             st.markdown("#### 📏 Preliminary sizing")
             st.write("Estimate practical section dimensions, then check candidate reinforcement.")
             st.page_link(PAGES["sizing"], label="Start sizing", icon=":material/arrow_forward:")
+
+    with st.container(border=True):
+        l, r = st.columns([2, 1], gap="large")
+        with l:
+            st.markdown("#### 🏛️ Structural analysis for beam design")
+            st.write("Explore continuous beams, column restraint, factored live-load patterns, and positive/negative moment envelopes. Compare with ACI approximate moments when permitted.")
+        with r:
+            st.page_link(PAGES["moment"], label="Explore beam moments", icon=":material/arrow_forward:")
 
     with st.container(border=True):
         l, r = st.columns([2, 1], gap="large")
@@ -555,6 +564,7 @@ PAGES = {
     "analysis": st.Page(flexural_analysis, title="Flexural analysis", icon=":material/analytics:", url_path="flexural-analysis"),
     "design": st.Page(beam_design, title="Beam design", icon=":material/architecture:", url_path="beam-design"),
     "sizing": st.Page(preliminary_sizing, title="Preliminary sizing", icon=":material/straighten:", url_path="preliminary-sizing"),
+    "moment": st.Page(moment_page, title="Structural analysis", icon=":material/account_tree:", url_path="beam-moment-analysis"),
     "shear_analysis": st.Page(lambda: shear_page(m, mode="analysis"), title="Shear analysis", icon=":material/analytics:", url_path="beam-shear"),
     "shear_design": st.Page(lambda: shear_page(m, mode="design"), title="Shear design", icon=":material/architecture:", url_path="beam-shear-design"),
     "studio": st.Page(design_studio, title="What-if design studio", icon=":material/tune:", url_path="design-studio"),
@@ -567,7 +577,7 @@ with st.sidebar:
     st.page_link(PAGES["home"], label="**Concrete Design Explorer**", icon="🏗️")
     st.caption("ACI 318-19 · Interactive concrete design")
     st.markdown("**EXPLORE**")
-    for key in ["analysis", "design", "sizing", "shear_analysis", "shear_design", "studio", "scope"]:
+    for key in ["analysis", "design", "sizing", "moment", "shear_analysis", "shear_design", "studio", "scope"]:
         st.page_link(PAGES[key])
     st.divider()
     st.markdown("**MATERIAL PROPERTIES**")
